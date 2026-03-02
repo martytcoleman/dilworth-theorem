@@ -1,0 +1,875 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dilworth Demo: Dartmouth Courses Incomparability Graph + Prerequisite Poset</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#121a33; --panel2:#0f1730;
+      --text:#e7ecff; --muted:#a9b3da;
+      --blue:#4ea1ff; --red:#ff5a7a; --green:#33d6a6; --yellow:#ffd166; --purple:#b794f4;
+      --line:rgba(255,255,255,.10);
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --r:16px;
+    }
+    *{box-sizing:border-box}
+    html{height:100%;}
+    body{
+      margin:0; min-height:100%; display:flex; flex-direction:column; overflow-y:auto;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      background: radial-gradient(1200px 600px at 20% 10%, rgba(78,161,255,.20), transparent 60%),
+                  radial-gradient(900px 500px at 80% 30%, rgba(255,90,122,.18), transparent 60%),
+                  radial-gradient(900px 700px at 40% 90%, rgba(51,214,166,.14), transparent 60%),
+                  var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:18px 18px 8px;
+      max-width:min(1600px, 96vw);
+      margin:0 auto;
+      display:flex;
+      align-items:flex-start;
+      gap:16px;
+    }
+    header .header-logo{
+      height:52px;
+      width:auto;
+      flex-shrink:0;
+    }
+    header .header-text{flex:1; min-width:0;}
+    h1{margin:0 0 6px; font-size:22px; letter-spacing:.2px}
+    h1 .names{font-weight:500; color:var(--muted); font-size:18px;}
+    p.subtitle{margin:0; color:var(--muted); font-size:14px; line-height:1.4}
+
+    .wrap{max-width:min(1600px, 96vw); margin:0 auto; padding:14px 18px 22px; flex:1; display:flex; flex-direction:column; min-height:0;}
+    .grid{
+      display:grid; gap:14px;       flex:1; min-height:0;
+      grid-template-columns: 1fr 1fr;
+      grid-auto-rows: minmax(220px, 1fr);
+    }
+    @media (max-width: 1100px){ .grid{grid-template-columns:1fr;} }
+
+    .card{display:flex; flex-direction:column; min-height:0; overflow:auto;}
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius: var(--r);
+      box-shadow: var(--shadow);
+    }
+    .card .top{
+      padding:12px 14px;
+      flex-shrink:0;
+      display:flex; justify-content:space-between; align-items:flex-start; gap:12px;
+      background: linear-gradient(180deg, rgba(255,255,255,.06), transparent);
+      border-bottom:1px solid var(--line);
+    }
+    .title{display:flex; flex-direction:column; gap:4px;}
+    .title b{font-size:15px}
+    .title span{font-size:12px; color:var(--muted)}
+    .controls{display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-items:center;}
+    button{font:inherit}
+    button{
+      padding:7px 10px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.06);
+      color:var(--text);
+      cursor:pointer;
+      transition: transform .05s ease, background .2s ease;
+      user-select:none;
+    }
+    button:hover{background: rgba(255,255,255,.10)}
+    button:active{transform: translateY(1px)}
+
+    .content{
+      display:grid;
+      grid-template-columns: minmax(240px, 300px) minmax(360px, 1fr);
+      gap:0;
+      flex:1;
+      min-height:0;
+    }
+    @media (max-width: 1100px){ .content{grid-template-columns: 1fr;} }
+
+    .side{
+      padding:12px 14px;
+      border-right:1px solid var(--line);
+      background: rgba(0,0,0,.10);
+      overflow-y:auto;
+      min-height:0;
+    }
+    @media (max-width: 1100px){ .side{border-right:none; border-bottom:1px solid var(--line);} }
+
+    .side h3{
+      margin:4px 0 8px;
+      font-size:13px;
+      text-transform:uppercase;
+      letter-spacing:.9px;
+      color:var(--muted);
+    }
+    .kpi{
+      background: rgba(255,255,255,.05);
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:10px 10px;
+      margin-bottom:10px;
+    }
+    .kpi .row{
+      display:flex; justify-content:space-between; gap:10px; align-items:baseline;
+      margin:2px 0;
+    }
+    .kpi .row b{font-size:14px}
+    .kpi .row span{font-size:12px; color:var(--muted)}
+
+    .lists{display:grid; grid-template-columns:1fr; gap:10px;}
+    .list{
+      border:1px solid var(--line);
+      border-radius:14px;
+      overflow:hidden;
+      background: rgba(255,255,255,.04);
+    }
+    .list .hdr{
+      padding:8px 10px;
+      display:flex; justify-content:space-between; align-items:center;
+      background: rgba(255,255,255,.05);
+      border-bottom:1px solid var(--line);
+      font-size:12px;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.8px;
+    }
+    .list ul{
+      margin:0; padding:8px 10px 10px 24px;
+      font-size:13px;
+      line-height:1.35;
+    }
+    .hint{
+      font-size:12px; color:var(--muted); line-height:1.4;
+      border-left:3px solid rgba(78,161,255,.45);
+      padding:8px 10px;
+      background: rgba(78,161,255,.06);
+      border-radius:12px;
+      margin-top:10px;
+    }
+
+    .main{position:relative; padding:10px; min-height:0; background: linear-gradient(180deg, rgba(255,255,255,.02), transparent);}
+    .main .canvas-wrap{
+      position:absolute;
+      inset:10px 10px 36px 10px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(15,23,48,.35);
+    }
+    .main canvas{display:block; width:100%; height:100%; border-radius:14px;}
+    .main .mini{position:absolute; bottom:10px; left:10px; right:10px; margin:0;}
+    .mini{font-size:11px; color:var(--muted);}
+
+    .foot{
+      max-width:min(1600px, 96vw); margin:0 auto; padding:0 18px 18px;
+      color:var(--muted); font-size:12px; line-height:1.45;
+    }
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:3px 10px; border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(255,255,255,.05);
+      color:var(--muted);
+      margin-right:6px; margin-bottom:6px;
+    }
+    .pill b{color:var(--text); font-weight:600}
+
+    .visual-key .key-list{ list-style:none; padding-left:10px; margin:6px 0 0; }
+    .visual-key .key-list li{ margin-bottom:8px; font-size:12px; line-height:1.4; color:var(--muted); }
+    .visual-key .key-list li b{ color:var(--text); }
+    .key-dot{ display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+    .key-glow{ background:#ff5a7a; box-shadow:0 0 0 3px rgba(255,90,122,.35); }
+    .key-line{ display:inline-block; width:20px; height:3px; border-radius:2px; margin-right:6px; vertical-align:middle; }
+    .key-edge-dim{ background:rgba(255,255,255,.35); }
+    .key-edge-bright{ background:rgba(255,90,122,.85); }
+    .key-arrow{ display:inline-block; margin-right:6px; vertical-align:middle; font-size:14px; color:rgba(255,255,255,.5); }
+    .key-arrow::after{ content:"→"; }
+  </style>
+</head>
+
+<body>
+<header>
+  <img src="assets/dartmouth-logo.png" alt="Dartmouth College logo" class="header-logo">
+  <div class="header-text">
+  <h1>Dilworth Demo: Dartmouth Courses Incomparability Graph (left) + Prerequisite Poset (right) <span class="names">— Marty, Atul, Ryan, Aryanna</span></h1>
+  <p class="subtitle">
+    Same data, two views of the <b>same poset</b>.
+    Left: <b>incomparability graph</b> (edge means “no prereq relation either way”), so <b>cliques = antichains</b>.
+    Right: <b>poset</b>, showing <b>max antichain</b> and a <b>minimum chain cover</b>.
+  </p>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="grid">
+
+    <!-- INCOMPARABILITY GRAPH -->
+    <section class="card" id="cardGraph">
+      <div class="top">
+        <div class="title">
+          <b>1) Incomparability Graph (derived from the poset)</b>
+          <span>Edge between courses iff neither is a prereq (directly or indirectly) of the other</span>
+        </div>
+        <div class="controls">
+          <button id="toggleAntichain">Toggle highlight: Max antichain (⇔ max clique)</button>
+          <button id="regenLayoutLeft">Shuffle layout</button>
+        </div>
+      </div>
+
+      <div class="content">
+        <aside class="side">
+          <h3>Graph facts</h3>
+          <div class="kpi">
+            <div class="row"><b>Max clique size</b><span id="cliqueSize">–</span></div>
+            <div class="row"><b>Graph edges</b><span id="incEdgeCount">–</span></div>
+          </div>
+
+          <div class="lists">
+            <div class="list">
+              <div class="hdr">A maximum clique (this IS an antichain)</div>
+              <ul id="cliqueList"></ul>
+            </div>
+            <div class="list visual-key">
+              <div class="hdr">Visual key</div>
+              <ul class="key-list">
+                <li><span class="key-dot key-glow"></span> <b>Pink glow + bright node</b> = a vertex in the <b>max antichain</b> (same set as max clique here). Toggle with the button above.</li>
+                <li><span class="key-line key-edge-dim"></span> <b>Dim edge</b> = two courses are incomparable (no prereq relation).</li>
+                <li><span class="key-line key-edge-bright"></span> <b>Pink edge</b> = edge between two highlighted antichain vertices (they form a clique).</li>
+                <li><b>Faded nodes</b> = not in the max antichain (shown when highlight is ON).</li>
+              </ul>
+            </div>
+            <div class="hint">
+              <b>Key equivalence:</b> In the incomparability graph, a set of vertices is a <b>clique</b>
+              exactly when it is an <b>antichain</b> in the poset.
+            </div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <div class="canvas-wrap"><canvas id="graphCanvas"></canvas></div>
+          <div class="mini">If highlight is ON: the bright pink nodes form a clique ⇔ antichain.</div>
+        </main>
+      </div>
+    </section>
+
+    <!-- POSET -->
+    <section class="card" id="cardPoset">
+      <div class="top">
+        <div class="title">
+          <b>2) Prerequisite Poset</b>
+          <span>Order: A ≤ B if A is a prerequisite for B (directly or indirectly)</span>
+        </div>
+        <div class="controls">
+          <button id="toggleAntichainRight">Toggle highlight: Max antichain</button>
+          <button id="toggleChains">Toggle highlight: Chain cover (tracks)</button>
+          <button id="regenLayoutRight">Shuffle layout</button>
+        </div>
+      </div>
+
+      <div class="content">
+        <aside class="side">
+          <h3>Dilworth outputs</h3>
+          <div class="kpi">
+            <div class="row"><b>Width (max antichain)</b><span id="widthVal">–</span></div>
+            <div class="row"><b>Min # chains to cover</b><span id="tracksVal">–</span></div>
+            <div class="row"><b>Prereq edges</b><span id="prEdgeCount">–</span></div>
+          </div>
+
+          <div class="lists">
+            <div class="list">
+              <div class="hdr">A maximum antichain</div>
+              <ul id="antiList"></ul>
+            </div>
+            <div class="list">
+              <div class="hdr">A minimum chain cover (tracks)</div>
+              <ul id="chainList"></ul>
+            </div>
+            <div class="list visual-key">
+              <div class="hdr">Visual key</div>
+              <ul class="key-list">
+                <li><span class="key-dot key-glow"></span> <b>Pink glow + pink outline</b> = vertex in the <b>max antichain</b>. Toggle with the button above.</li>
+                <li><span class="key-arrow"></span> <b>Arrow</b> = prerequisite (tail is prereq of head).</li>
+                <li><b>Colored nodes</b> = when "Chain cover" is ON, each color is one <b>track</b> (chain). Same color = same prerequisite chain.</li>
+                <li><b>Faded nodes</b> = not in the max antichain when highlight is ON.</li>
+              </ul>
+            </div>
+            <div class="hint">
+              <b>Dilworth’s Theorem:</b> maximum antichain size = minimum number of chains in a chain cover.
+              <br/>So the two KPI numbers above should match.
+            </div>
+          </div>
+        </aside>
+
+        <main class="main">
+          <div class="canvas-wrap"><canvas id="posetCanvas"></canvas></div>
+          <div class="mini">Arrows show prerequisites. Track colors show a chain cover when enabled.</div>
+        </main>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<div class="foot">
+  <div class="pill"><b>Left</b> clique = antichain (incomparability graph)</div>
+  <div class="pill"><b>Right</b> chain cover = prerequisite tracks (poset)</div>
+  <div class="pill"><b>Dilworth</b>: width = min chain cover size</div>
+</div>
+
+<script>
+/* =========================
+   Data (Dartmouth-ish labels)
+========================= */
+const courses = [
+  {id:"MATH8",  label:"MATH8"},
+  {id:"MATH13", label:"MATH13"},
+  {id:"CS1",    label:"CS1"},
+  {id:"CS10",   label:"CS10"},
+  {id:"WRIT5",  label:"WRIT5"},
+  {id:"PHYS3",  label:"PHYS3"},
+];
+
+// prerequisite edges: u -> v means u is prereq of v
+const prereqEdges = [
+  ["MATH8","MATH13"],
+  ["CS1","CS10"],
+];
+
+/* =========================
+   Utilities
+========================= */
+const COLORS = ["#4ea1ff","#ff5a7a","#33d6a6","#ffd166","#b794f4","#fca5a5","#a7f3d0","#93c5fd"];
+function clamp(x,a,b){ return Math.max(a, Math.min(b,x)); }
+function idxOf(id){ return courses.findIndex(c=>c.id===id); }
+
+/* =========================
+   Poset computations
+========================= */
+function transitiveClosure(n, edges){
+  const reach = Array.from({length:n}, ()=>Array(n).fill(false));
+  for(const [u,v] of edges){
+    const i = idxOf(u), j = idxOf(v);
+    reach[i][j] = true;
+  }
+  for(let k=0;k<n;k++){
+    for(let i=0;i<n;i++){
+      if(!reach[i][k]) continue;
+      for(let j=0;j<n;j++){
+        if(reach[k][j]) reach[i][j] = true;
+      }
+    }
+  }
+  return reach;
+}
+
+function isAntichain(reach, subsetIdx){
+  for(let a=0;a<subsetIdx.length;a++){
+    for(let b=a+1;b<subsetIdx.length;b++){
+      const i=subsetIdx[a], j=subsetIdx[b];
+      if(reach[i][j] || reach[j][i]) return false;
+    }
+  }
+  return true;
+}
+
+function maxAntichain(reach){
+  const n = reach.length;
+  let best = [];
+  for(let mask=1; mask<(1<<n); mask++){
+    const sub=[];
+    for(let i=0;i<n;i++) if(mask&(1<<i)) sub.push(i);
+    if(sub.length <= best.length) continue;
+    if(isAntichain(reach, sub)) best = sub;
+  }
+  return best;
+}
+
+/* Min chain cover via matching (Kuhn) */
+function buildBipartiteFromPoset(reach){
+  const n = reach.length;
+  const adj = Array.from({length:n}, ()=>[]);
+  for(let i=0;i<n;i++){
+    for(let j=0;j<n;j++){
+      if(i!==j && reach[i][j]) adj[i].push(j);
+    }
+  }
+  return adj;
+}
+
+function maxMatchingKuhn(adj){
+  const n = adj.length;
+  const matchR = Array(n).fill(-1);
+  function dfs(v, seen){
+    for(const u of adj[v]){
+      if(seen[u]) continue;
+      seen[u]=true;
+      if(matchR[u]===-1 || dfs(matchR[u], seen)){
+        matchR[u]=v;
+        return true;
+      }
+    }
+    return false;
+  }
+  let m=0;
+  for(let v=0; v<n; v++){
+    const seen = Array(n).fill(false);
+    if(dfs(v, seen)) m++;
+  }
+  const matchL = Array(n).fill(-1);
+  for(let r=0;r<n;r++){
+    if(matchR[r]!==-1) matchL[matchR[r]] = r;
+  }
+  return {size:m, matchL, matchR};
+}
+
+function minChainCoverFromMatching(reach){
+  const n = reach.length;
+  const adj = buildBipartiteFromPoset(reach);
+  const {size, matchL} = maxMatchingKuhn(adj);
+  const minChains = n - size;
+
+  const succ = Array(n).fill(-1);
+  const pred = Array(n).fill(-1);
+  for(let i=0;i<n;i++){
+    if(matchL[i]!==-1){
+      succ[i] = matchL[i];
+      pred[matchL[i]] = i;
+    }
+  }
+
+  const chains=[];
+  for(let i=0;i<n;i++){
+    if(pred[i]===-1){
+      const chain=[];
+      let cur=i;
+      while(cur!==-1){
+        chain.push(cur);
+        cur = succ[cur];
+      }
+      chains.push(chain);
+    }
+  }
+  return {minChains, chains};
+}
+
+/* =========================
+   Incomparability graph (derived from poset)
+========================= */
+function incomparabilityEdges(reach){
+  const n = reach.length;
+  const edges=[];
+  for(let i=0;i<n;i++){
+    for(let j=i+1;j<n;j++){
+      const comparable = reach[i][j] || reach[j][i];
+      if(!comparable) edges.push([i,j]);
+    }
+  }
+  return edges;
+}
+
+/* Exact maximum clique for small n (bitmask brute force) */
+function maxClique(n, edges){
+  // adjacency bitmasks
+  const adj = Array(n).fill(0);
+  for(const [i,j] of edges){
+    adj[i] |= (1<<j);
+    adj[j] |= (1<<i);
+  }
+  let bestMask = 0;
+  for(let mask=1; mask<(1<<n); mask++){
+    if(popcount(mask) <= popcount(bestMask)) continue;
+    if(isCliqueMask(mask, adj)) bestMask = mask;
+  }
+  return maskToList(bestMask, n);
+
+  function isCliqueMask(mask, adj){
+    // for each v in mask, it must connect to all others in mask
+    for(let v=0; v<n; v++){
+      if(!(mask&(1<<v))) continue;
+      const others = mask & ~(1<<v);
+      if((adj[v] & others) !== others) return false;
+    }
+    return true;
+  }
+  function popcount(x){
+    let c=0;
+    while(x){ x &= x-1; c++; }
+    return c;
+  }
+  function maskToList(mask, n){
+    const out=[];
+    for(let i=0;i<n;i++) if(mask&(1<<i)) out.push(i);
+    return out;
+  }
+}
+
+/* =========================
+   Layout + drawing
+========================= */
+function forceLayout(n, edgesIdx, w, h, seed=1, targetDist=170){
+  let s = seed>>>0;
+  const rand = ()=> (s = (1664525*s + 1013904223)>>>0) / 4294967296;
+
+  const pts = Array.from({length:n}, ()=>({
+    x: (0.15+0.7*rand())*w,
+    y: (0.15+0.7*rand())*h,
+    vx:0, vy:0
+  }));
+
+  const repulsion = 5200 * (targetDist/170)**2;
+  const ITER=240;
+  for(let t=0;t<ITER;t++){
+    for(let i=0;i<n;i++){
+      for(let j=i+1;j<n;j++){
+        const dx = pts[i].x-pts[j].x;
+        const dy = pts[i].y-pts[j].y;
+        const d2 = dx*dx+dy*dy + 0.01;
+        const f = repulsion/d2;
+        const inv = 1/Math.sqrt(d2);
+        pts[i].vx += dx*inv*f;
+        pts[i].vy += dy*inv*f;
+        pts[j].vx -= dx*inv*f;
+        pts[j].vy -= dy*inv*f;
+      }
+    }
+    for(const [i,j] of edgesIdx){
+      const dx = pts[j].x-pts[i].x;
+      const dy = pts[j].y-pts[i].y;
+      const dist = Math.sqrt(dx*dx+dy*dy)+1e-6;
+      const target = targetDist;
+      const k = 0.085;
+      const f = k*(dist-target);
+      const ux = dx/dist, uy = dy/dist;
+      pts[i].vx += ux*f; pts[i].vy += uy*f;
+      pts[j].vx -= ux*f; pts[j].vy -= uy*f;
+    }
+    // center pull + integrate
+    for(let i=0;i<n;i++){
+      pts[i].vx += (w/2 - pts[i].x)*0.010;
+      pts[i].vy += (h/2 - pts[i].y)*0.010;
+
+      pts[i].vx *= 0.82;
+      pts[i].vy *= 0.82;
+
+      pts[i].x = clamp(pts[i].x + pts[i].vx*0.020, 44, w-44);
+      pts[i].y = clamp(pts[i].y + pts[i].vy*0.020, 44, h-44);
+    }
+  }
+  return pts;
+}
+
+function wrapCaption(ctx, text, x, y, maxWidth, lineHeight=16){
+  const words = text.split(/\s+/);
+  const lines = [];
+  let line = "";
+  for(const w of words){
+    const test = line ? line + " " + w : w;
+    const m = ctx.measureText(test);
+    if(m.width > maxWidth && line){ lines.push(line); line = w; }
+    else line = test;
+  }
+  if(line) lines.push(line);
+  lines.forEach((ln, i)=> ctx.fillText(ln, x, y + i*lineHeight));
+}
+
+function drawIncomparabilityGraph(canvas, pts, edgesIdx, highlightSet, titleText){
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const R = 28; // keep radius constant so toggling never “shrinks bubbles”
+  for(let i=0;i<pts.length;i++){
+    const hi = highlightSet.has(i);
+
+    // subtle glow ring for highlighted nodes
+    if(hi){
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(255,90,122,.20)";
+      ctx.arc(pts[i].x, pts[i].y, R+10, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    ctx.beginPath();
+    ctx.fillStyle = hi ? "#ff5a7a" : "rgba(255,255,255,.30)";
+    ctx.globalAlpha = (highlightSet.size===0) ? 0.95 : (hi ? 1 : 0.55);
+    ctx.arc(pts[i].x, pts[i].y, R, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "rgba(0,0,0,.35)";
+    ctx.stroke();
+
+    ctx.fillStyle = "#0b1020";
+    ctx.font = "bold 13px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(courses[i].label, pts[i].x, pts[i].y);
+  }
+
+  // Edges drawn last so one line per pair is visible (glow overlap no longer looks like a second edge)
+  ctx.lineWidth = 2;
+  for(const [i,j] of edgesIdx){
+    const hi = highlightSet.has(i) && highlightSet.has(j);
+    ctx.strokeStyle = hi ? "rgba(255,90,122,.85)" : "rgba(255,255,255,.10)";
+    ctx.beginPath();
+    ctx.moveTo(pts[i].x, pts[i].y);
+    ctx.lineTo(pts[j].x, pts[j].y);
+    ctx.stroke();
+  }
+
+  // caption (wrapped to fit canvas width)
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "12px ui-sans-serif, system-ui";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  wrapCaption(ctx, titleText, 22, 22, W - 44);
+}
+
+function drawPoset(canvas, pts, edgesDir, highlightAnti, chainColors, showChains){
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0,0,W,H);
+
+  const R = 28; // match node radius so labels fit
+  function arrow(x1,y1,x2,y2, color, alpha){
+    const dx=x2-x1, dy=y2-y1;
+    const dist=Math.sqrt(dx*dx+dy*dy)+1e-6;
+    const ux=dx/dist, uy=dy/dist;
+    const inset = R + 4;
+    const startX = x1 + ux*inset, startY = y1 + uy*inset;
+    const endX   = x2 - ux*inset, endY   = y2 - uy*inset;
+
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(startX,startY);
+    ctx.lineTo(endX,endY);
+    ctx.stroke();
+
+    const ah=9;
+    const px = -uy, py = ux;
+    ctx.beginPath();
+    ctx.moveTo(endX,endY);
+    ctx.lineTo(endX - ux*ah + px*ah*0.6, endY - uy*ah + py*ah*0.6);
+    ctx.lineTo(endX - ux*ah - px*ah*0.6, endY - uy*ah - py*ah*0.6);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // edges
+  for(const [u,v] of edgesDir){
+    const i=idxOf(u), j=idxOf(v);
+    arrow(pts[i].x, pts[i].y, pts[j].x, pts[j].y, "rgba(255,255,255,.18)", 1);
+  }
+
+  // nodes
+  for(let i=0;i<pts.length;i++){
+    const inAnti = highlightAnti.has(i);
+
+    // glow for antichain nodes (pink ring)
+    if(inAnti){
+      ctx.beginPath();
+      ctx.fillStyle = "rgba(255,90,122,.20)";
+      ctx.arc(pts[i].x, pts[i].y, R+10, 0, Math.PI*2);
+      ctx.fill();
+    }
+
+    // fill based on chain cover (if on), otherwise neutral
+    const fill =
+      showChains ? chainColors[i] :
+      "rgba(255,255,255,.30)";
+
+    ctx.beginPath();
+    ctx.fillStyle = fill;
+    ctx.globalAlpha = (highlightAnti.size===0 && !showChains) ? 0.95 : (inAnti || showChains ? 1 : 0.55);
+    ctx.arc(pts[i].x, pts[i].y, R, 0, Math.PI*2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    // outline: antichain nodes get a pink stroke
+    ctx.lineWidth = inAnti ? 3 : 2;
+    ctx.strokeStyle = inAnti ? "rgba(255,90,122,.95)" : "rgba(0,0,0,.35)";
+    ctx.stroke();
+
+    ctx.fillStyle = "#0b1020";
+    ctx.font = "bold 13px ui-sans-serif, system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(courses[i].label, pts[i].x, pts[i].y);
+  }
+
+  // caption (wrapped to fit canvas width)
+  ctx.fillStyle = "rgba(255,255,255,.85)";
+  ctx.font = "12px ui-sans-serif, system-ui";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  wrapCaption(ctx, "Prerequisite poset (arrows): u → v means u is a prerequisite for v", 22, 22, W - 44);
+}
+
+/* =========================
+   State + rendering
+========================= */
+let showAntichainLeft = true;   // left panel only (incomparability graph)
+let showAntichainRight = true; // right panel only (poset)
+let showChainCover = true;     // right panel only
+let seedLeft = 7;
+let seedRight = 11;
+
+function resizeCanvasesToContainers(){
+  const gc = document.getElementById("graphCanvas");
+  const pc = document.getElementById("posetCanvas");
+  const wrapGraph = gc.closest(".canvas-wrap");
+  const wrapPoset = pc.closest(".canvas-wrap");
+
+  if (wrapGraph){
+    const w = wrapGraph.clientWidth, h = wrapGraph.clientHeight;
+    if (w>0 && h>0){ gc.width = w; gc.height = h; }
+  }
+  if (wrapPoset){
+    const w = wrapPoset.clientWidth, h = wrapPoset.clientHeight;
+    if (w>0 && h>0){ pc.width = w; pc.height = h; }
+  }
+}
+
+function updateAll(){
+  resizeCanvasesToContainers();
+
+  const n = courses.length;
+  const reach = transitiveClosure(n, prereqEdges);
+
+  // Dilworth objects
+  const anti = maxAntichain(reach);            // indices
+  const {minChains, chains} = minChainCoverFromMatching(reach);
+
+  // Incomparability graph derived from reachability
+  const incEdgesIdx = incomparabilityEdges(reach);
+  const clique = maxClique(n, incEdgesIdx);    // exact maximum clique (indices)
+  // In theory clique and anti sizes match; anti we computed is exact too.
+  // We'll highlight anti (which *is* a clique) so it matches the poset side perfectly.
+  const highlightSetLeft = showAntichainLeft ? new Set(anti) : new Set();
+  const highlightSetRight = showAntichainRight ? new Set(anti) : new Set();
+
+  // LEFT panel KPI + list
+  document.getElementById("cliqueSize").textContent = `${anti.length}`;
+  document.getElementById("incEdgeCount").textContent = `${incEdgesIdx.length}`;
+  const cliqueList = document.getElementById("cliqueList");
+  cliqueList.innerHTML = "";
+  anti.forEach(i=>{
+    const li = document.createElement("li");
+    li.textContent = courses[i].id;
+    cliqueList.appendChild(li);
+  });
+
+  // RIGHT panel KPI + lists
+  document.getElementById("widthVal").textContent = `${anti.length}`;
+  document.getElementById("tracksVal").textContent = `${minChains}`;
+  document.getElementById("prEdgeCount").textContent = `${prereqEdges.length}`;
+
+  const antiList = document.getElementById("antiList");
+  antiList.innerHTML = "";
+  anti.forEach(i=>{
+    const li=document.createElement("li");
+    li.textContent = courses[i].id;
+    antiList.appendChild(li);
+  });
+
+  const chainList = document.getElementById("chainList");
+  chainList.innerHTML = "";
+  chains.forEach((chain, ci)=>{
+    const li=document.createElement("li");
+    const txt = chain.map(i=>courses[i].id).join(" → ");
+    li.innerHTML = `<span style="color:${COLORS[ci%COLORS.length]}; font-weight:700;">Track ${ci+1}</span>: ${txt}`;
+    chainList.appendChild(li);
+  });
+
+  // chain colors per node
+  const chainColors = Array(n).fill("rgba(255,255,255,.30)");
+  chains.forEach((chain, ci)=>{
+    for(const i of chain) chainColors[i] = COLORS[ci%COLORS.length];
+  });
+
+  // Layouts
+  const gc = document.getElementById("graphCanvas");
+  const pc = document.getElementById("posetCanvas");
+
+  const leftPts  = forceLayout(n, incEdgesIdx, gc.width, gc.height, seedLeft, 300);
+  leftPts[0].x -= 40;
+  leftPts[0].y += 45;
+  const rightPts = forceLayout(n, prereqEdges.map(([u,v])=>[idxOf(u), idxOf(v)]), pc.width, pc.height, seedRight);
+
+  // Draw
+  drawIncomparabilityGraph(
+    gc,
+    leftPts,
+    incEdgesIdx,
+    highlightSetLeft,
+    "Incomparability graph: edge ⇔ courses are incomparable in the poset"
+  );
+
+  drawPoset(
+    pc,
+    rightPts,
+    prereqEdges,
+    highlightSetRight,
+    chainColors,
+    showChainCover
+  );
+
+  // (Optional sanity check in console)
+  // console.log("anti size", anti.length, "minChains", minChains, "maxClique size", clique.length);
+}
+
+/* =========================
+   UI wiring
+========================= */
+document.getElementById("toggleAntichain").addEventListener("click", ()=>{
+  showAntichainLeft = !showAntichainLeft;
+  updateAll();
+});
+
+document.getElementById("toggleAntichainRight").addEventListener("click", ()=>{
+  showAntichainRight = !showAntichainRight;
+  updateAll();
+});
+
+document.getElementById("toggleChains").addEventListener("click", ()=>{
+  showChainCover = !showChainCover;
+  updateAll();
+});
+
+document.getElementById("regenLayoutLeft").addEventListener("click", ()=>{
+  seedLeft = (seedLeft + 17) >>> 0;
+  updateAll();
+});
+
+document.getElementById("regenLayoutRight").addEventListener("click", ()=>{
+  seedRight = (seedRight + 19) >>> 0;
+  updateAll();
+});
+
+// Resize handling
+let resizeTimeout = null;
+function scheduleResize(){
+  if (resizeTimeout) clearTimeout(resizeTimeout);
+  resizeTimeout = setTimeout(()=>{ resizeTimeout=null; updateAll(); }, 80);
+}
+window.addEventListener("resize", scheduleResize);
+
+// Initial paint after layout
+function init(){
+  updateAll();
+  requestAnimationFrame(()=>updateAll());
+}
+init();
+</script>
+</body>
+</html>
